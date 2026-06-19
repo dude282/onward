@@ -33,9 +33,9 @@
     --run:#2DD4BF; --lift:#FB923C; --sleep:#818CF8; --diet:#4ADE80; --study:#FBBF24; --mood:#F472B6; --core:#60A5FA;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%}
-  body{background:var(--bg);color:var(--text);font-family:var(--sans);
-    padding-bottom:calc(82px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;
+  html{height:100%}
+  body{min-height:100%;background:var(--bg);color:var(--text);font-family:var(--sans);
+    padding-bottom:calc(120px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;
     transition:background .3s,color .3s}
   .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
 
@@ -424,6 +424,7 @@
       <label><span>Hours</span><input name="hrs" type="number" step="0.25" inputmode="decimal" required></label>
       <label><span>Notes (opt.)</span><input name="note" type="text" placeholder=""></label>
       <button type="button" class="repeat" data-d="study">↻ Repeat last session</button>
+      <button type="button" class="restbtn" data-d="study">＋ Log rest day</button>
       <button class="addbtn" style="background:var(--study)">Log session</button>
     </form>
     <form id="form-mood" data-dom="mood" style="display:none">
@@ -745,7 +746,7 @@ function entryHTML(dom,e){
       <button class="del" data-dom="mood" data-id="${e.id}" aria-label="Delete">×</button></div>`;
   }
   let title='',meta='';
-  if(e.rest&&(dom==='run'||dom==='lift'||dom==='core')){
+  if(e.rest&&(dom==='run'||dom==='lift'||dom==='core'||dom==='study')){
     return `<div class="entry">
       <div class="bar" style="background:var(${COLORS[dom]});opacity:.4"></div>
       <div class="body"><div class="top"><div class="title" style="color:var(--dim)">Rest day</div><div class="date num">${fmtDate(e.ts)}</div></div></div>
@@ -923,7 +924,8 @@ function flatRows(){
     rows.push({ts:e.ts,dom:'lift',item:e.ex,amount:e.wt??'',unit:e.wt?'lb':'',detail:e.sr||'',notes:[e.note||'',adh(e)].filter(Boolean).join(' · ')});});
   db.sleep.forEach(e=>rows.push({ts:e.ts,dom:'sleep',item:'Sleep',amount:e.hrs,unit:'hrs',detail:e.q||'',notes:e.note||''}));
   db.diet.forEach(e=>rows.push({ts:e.ts,dom:'diet',item:e.what,amount:e.cal??'',unit:e.cal?'cal':'',detail:[e.tag||'',e.vf?('veg/fruit: '+e.vf):''].filter(Boolean).join(' · '),notes:''}));
-  db.study.forEach(e=>rows.push({ts:e.ts,dom:'study',item:e.subj,amount:e.hrs,unit:'hrs',detail:'',notes:e.note||''}));
+  db.study.forEach(e=>{ if(e.rest){rows.push({ts:e.ts,dom:'study',item:'Rest day',amount:'',unit:'',detail:'rest',notes:''});return;}
+    rows.push({ts:e.ts,dom:'study',item:e.subj,amount:e.hrs,unit:'hrs',detail:'',notes:e.note||''});});
   db.core.forEach(e=>{ if(e.rest){rows.push({ts:e.ts,dom:'core',item:'Rest day',amount:'',unit:'',detail:'rest',notes:''});return;}
     rows.push({ts:e.ts,dom:'core',item:'Core',amount:'',unit:'',detail:e.note||'',notes:adh(e)});});
   db.mood.forEach(e=>rows.push({ts:e.ts,dom:'mood',item:MOODS[e.rating]||'',amount:e.rating??'',unit:'/5',detail:'',notes:e.text||''}));
@@ -987,7 +989,8 @@ $('#resendBtn').addEventListener('click',async()=>{
 });
 
 /* ===== goals editing ===== */
-$('#goalsToggle').addEventListener('click',()=>$('#editgoals').classList.toggle('open'));
+$('#goalsToggle').addEventListener('click',()=>{ const g=$('#editgoals'); g.classList.toggle('open');
+  if(g.classList.contains('open')) setTimeout(()=>g.scrollIntoView({behavior:'smooth',block:'end'}),50); });
 $('#goalsBody').addEventListener('change',ev=>{const g=ev.target.dataset.goal;if(!g)return;
   const v=parseFloat(ev.target.value); if(v>0){db.goals[g]=v;save();renderToday();toast(META[g].name+' goal updated');}});
 
