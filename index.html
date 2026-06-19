@@ -420,8 +420,8 @@
       <button class="addbtn" style="background:var(--diet)">Log meal</button>
     </form>
     <form id="form-study" data-dom="study" style="display:none">
-      <label class="full"><span>Subject</span><input name="subj" type="text" placeholder="algorithms, Rust, reading…" required></label>
-      <label><span>Hours</span><input name="hrs" type="number" step="0.25" inputmode="decimal" required></label>
+      <label class="full"><span>Subject (opt.)</span><input name="subj" type="text" placeholder="algorithms, Rust, reading…"></label>
+      <label><span>Hours</span><input name="hrs" type="number" step="0.25" min="0" inputmode="decimal" required></label>
       <label><span>Notes (opt.)</span><input name="note" type="text" placeholder=""></label>
       <button type="button" class="repeat" data-d="study">↻ Repeat last session</button>
       <button type="button" class="restbtn" data-d="study">＋ Log rest day</button>
