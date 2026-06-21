@@ -20,7 +20,7 @@
     --bg:#F7F8F6; --surface:#FFFFFF; --surface2:#F0F1ED; --line:#E4E5E0;
     --text:#1B2024; --dim:#5E666D; --faint:#9AA0A6;
     --shadow:0 1px 2px rgba(20,24,28,.04),0 8px 24px rgba(20,24,28,.05);
-    --run:#0D9488; --lift:#EA580C; --sleep:#6366F1; --diet:#16A34A; --study:#D97706; --mood:#DB2777; --core:#2563EB;
+    --run:#0D9488; --lift:#EA580C; --sleep:#6366F1; --diet:#16A34A; --study:#D97706; --mood:#DB2777; --core:#2563EB; --score:#7C3AED;
     --radius:16px;
     --mono:'Space Mono',ui-monospace,"SF Mono",Menlo,Consolas,monospace;
     --sans:'Space Grotesk',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
@@ -30,7 +30,7 @@
     --bg:#14181F; --surface:#1C2230; --surface2:#252C3B; --line:#313A4D;
     --text:#EAEDF2; --dim:#9BA6B8; --faint:#6B7686;
     --shadow:0 1px 2px rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.28);
-    --run:#2DD4BF; --lift:#FB923C; --sleep:#818CF8; --diet:#4ADE80; --study:#FBBF24; --mood:#F472B6; --core:#60A5FA;
+    --run:#2DD4BF; --lift:#FB923C; --sleep:#818CF8; --diet:#4ADE80; --study:#FBBF24; --mood:#F472B6; --core:#60A5FA; --score:#A78BFA;
   }
   *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
   html{height:100%}
@@ -38,6 +38,17 @@
     padding-bottom:calc(120px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased;
     transition:background .3s,color .3s}
   .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .scorecard{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+    padding:15px 16px;margin:4px 0 18px;display:flex;flex-direction:column;gap:11px}
+  .sc-main{display:flex;align-items:baseline;gap:7px}
+  .sc-num{font-family:var(--disp);font-size:44px;font-weight:700;line-height:.95;color:var(--score)}
+  .sc-of{font-family:var(--mono);font-size:13px;color:var(--faint)}
+  .sc-cap{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-left:auto;align-self:center}
+  .sc-parts{display:flex;flex-wrap:wrap;gap:6px}
+  .sc-chip{font-family:var(--mono);font-size:10px;letter-spacing:.03em;background:var(--surface2);border:1px solid var(--line);
+    border-radius:999px;padding:5px 9px;color:var(--text)}
+  .sc-chip i{color:var(--faint);font-style:normal;margin-right:5px}
+  .sc-empty{font-size:13px;color:var(--dim);line-height:1.5}
 
   header{padding:calc(16px + env(safe-area-inset-top)) 20px 6px;display:flex;align-items:center;justify-content:space-between}
   .brand{font-family:var(--mono);font-size:13px;letter-spacing:.24em;color:var(--text);text-transform:uppercase;font-weight:700}
@@ -111,6 +122,9 @@
   .grow input{width:78px;background:var(--surface2);border:1px solid var(--line);border-radius:9px;color:var(--text);
     font-family:var(--mono);font-size:15px;padding:8px 10px;outline:none;text-align:right}
   .grow input:focus{border-color:var(--dim)}
+  .grow input:disabled{opacity:.4}
+  .grow .gpause{border:1px solid var(--line);background:var(--surface2);color:var(--dim);font-family:var(--mono);
+    font-size:9px;letter-spacing:.06em;text-transform:uppercase;padding:6px 9px;border-radius:8px;cursor:pointer;flex:none}
   .grow .gu{font-family:var(--mono);font-size:10px;color:var(--faint);width:54px}
 
   /* Log: domain segmented control */
@@ -338,6 +352,8 @@
       <div class="streak"><span class="flame">🔥</span><b class="num" id="streakN">0</b><span>day<br>streak</span></div>
     </div>
 
+    <div class="scorecard" id="scoreCard"></div>
+
     <div class="eyebrow">This week toward your goals</div>
     <div class="rings" id="rings"></div>
 
@@ -420,8 +436,8 @@
       <button class="addbtn" style="background:var(--diet)">Log meal</button>
     </form>
     <form id="form-study" data-dom="study" style="display:none">
-      <label class="full"><span>Subject (opt.)</span><input name="subj" type="text" placeholder="algorithms, Rust, reading…"></label>
-      <label><span>Hours</span><input name="hrs" type="number" step="0.25" min="0" inputmode="decimal" required></label>
+      <label class="full"><span>Subject</span><input name="subj" type="text" placeholder="algorithms, Rust, reading…" required></label>
+      <label><span>Hours</span><input name="hrs" type="number" step="0.25" inputmode="decimal" required></label>
       <label><span>Notes (opt.)</span><input name="note" type="text" placeholder=""></label>
       <button type="button" class="repeat" data-d="study">↻ Repeat last session</button>
       <button type="button" class="restbtn" data-d="study">＋ Log rest day</button>
@@ -485,7 +501,7 @@
     <div class="sheetctl">
       <select id="filterType">
         <option value="all">All types</option><option value="run">Runs</option><option value="lift">Lifts</option><option value="core">Core</option>
-        <option value="sleep">Sleep</option><option value="diet">Diet</option><option value="study">Study</option><option value="mood">Mood</option>
+        <option value="sleep">Sleep</option><option value="diet">Diet</option><option value="study">Study</option><option value="mood">Mood</option><option value="score">Daily score</option>
       </select>
       <input id="searchBox" type="search" placeholder="Search item or notes…" autocapitalize="off" spellcheck="false">
       <button class="ghost" id="csvBtn" style="flex:none;white-space:nowrap">⤓ CSV</button>
@@ -546,6 +562,8 @@ const GOAL_DOMS=['study','sleep'];                          // run, lift & core 
 const GOAL_UNIT={run:'mi / wk',lift:'sessions / wk',core:'sessions / wk',study:'hrs / wk',sleep:'h / night'};
 const PLAN_GOAL={run:{label:'Weekly mileage goal',unit:'mi / wk'},lift:{label:'Weekly session goal',unit:'sessions / wk'},core:{label:'Weekly session goal',unit:'sessions / wk'}};
 const DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+COLORS.score='--score'; LABEL.score='Score';
+const SCORE_LABEL={sleep:'Sleep',nutrition:'Nutrition',mood:'Mood',movement:'Movement',study:'Study'};
 
 let db = store.load() || {};
 // one-time migration from the previous version's storage key
@@ -554,6 +572,7 @@ if(!store.load()){ try{ const old=JSON.parse(localStorage.getItem('fieldlog.v1')
 DOMAINS.forEach(d=>{ if(!Array.isArray(db[d])) db[d]=[]; });
 if(!Array.isArray(db.mood)) db.mood=[];
 if(!db.goals) db.goals={...DEFAULT_GOALS};
+if(!db.goalsPrev) db.goalsPrev={};
 DOMAINS.forEach(d=>{ if(typeof db.goals[d]!=='number') db.goals[d]=DEFAULT_GOALS[d]; });
 if(db.goals.run===20) db.goals.run=0;     // old default → now set on Plan tab
 if(db.goals.sleep===7.5) db.goals.sleep=8; // back to 8/night average
@@ -601,6 +620,28 @@ function dietScore(){
   return {points, pct:points/7};
 }
 const fmtNum=n=> (Math.round(n*10)/10)%1 ? (Math.round(n*10)/10).toFixed(1) : String(Math.round(n));
+
+// Daily score (0-100): average of whichever pillars have data that day.
+// Rest days count as healthy recovery; paused study is excluded.
+function dayScore(dk){
+  const parts={}, onDay=d=>db[d].filter(e=>dkey(e.ts)===dk);
+  const sl=onDay('sleep'); if(sl.length){ const e=sl[sl.length-1];
+    const stars=(e.q||'').length||3;
+    parts.sleep=Math.round((Math.min((+e.hrs||0)/8,1)*0.7 + (stars/5)*0.3)*100); }
+  const di=onDay('diet'); if(di.length){ const e=di[di.length-1];
+    const pv={yes:1,some:0.6,no:0.25}[e.vf], tv={solid:1,fine:0.6,junk:0.25}[e.tag];
+    let s=0.6; if(pv!==undefined&&tv!==undefined) s=0.65*pv+0.35*tv; else if(pv!==undefined) s=pv; else if(tv!==undefined) s=tv;
+    parts.nutrition=Math.round(s*100); }
+  const mo=onDay('mood'); if(mo.length){ parts.mood=Math.round((mo[mo.length-1].rating/5)*100); }
+  const tr=['run','lift','core'].flatMap(onDay);
+  if(tr.length){ parts.movement = tr.some(e=>!e.rest)?100:75; }
+  if(db.goals.study>0){ const st=onDay('study').filter(e=>!e.rest);
+    if(st.length){ const hrs=st.reduce((a,e)=>a+(+e.hrs||0),0), daily=db.goals.study/7||1;
+      parts.study=Math.round(Math.min(hrs/daily,1)*100); } }
+  const keys=Object.keys(parts); if(!keys.length) return null;
+  return {score:Math.round(keys.reduce((a,k)=>a+parts[k],0)/keys.length), parts};
+}
+function scoreDetail(ds){ return Object.entries(ds.parts).map(([k,v])=>SCORE_LABEL[k]+' '+v).join(' · '); }
 function fmtDur(min){ const tot=Math.round(min*60),h=Math.floor(tot/3600),m=Math.floor((tot%3600)/60),s=tot%60;
   return h>0?h+':'+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'):m+':'+String(s).padStart(2,'0'); }
 function paceStr(min,dist){ if(!dist)return''; const p=min/dist; let m=Math.floor(p),s=Math.round((p-m)*60);
@@ -630,7 +671,7 @@ function ring(dom){
       <text class="pct" x="32" y="37" text-anchor="middle">${unset?'—':Math.round(pct*100)+'%'}</text>
     </svg>
     <div class="nm">${m.name}</div>
-    <div class="val num">${fmtNum(cur)}<small> / ${unset?'set goal':fmtNum(target)}</small></div>
+    <div class="val num">${fmtNum(cur)}<small> / ${unset?(GOAL_DOMS.includes(dom)?'paused':'set goal'):fmtNum(target)}</small></div>
   </div>`;
 }
 function renderToday(){
@@ -638,6 +679,11 @@ function renderToday(){
   $('#greet').textContent = h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   $('#dateLine').textContent=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
   $('#streakN').textContent=currentStreak();
+  const ds=dayScore(dkey(Date.now()));
+  $('#scoreCard').innerHTML = ds
+    ? `<div class="sc-main"><div class="sc-num num">${ds.score}</div><div class="sc-of">/ 100</div><div class="sc-cap">Today's score</div></div>
+       <div class="sc-parts">${Object.entries(ds.parts).map(([k,v])=>`<span class="sc-chip"><i>${SCORE_LABEL[k]}</i>${v}</span>`).join('')}</div>`
+    : `<div class="sc-cap">Today's score</div><div class="sc-empty">Log today's sleep, meals, mood, or training and your daily score builds here.</div>`;
   $('#rings').innerHTML=DOMAINS.map(ring).join('');
   // animate ring fill
   requestAnimationFrame(()=>document.querySelectorAll('.ring .prog').forEach(p=>{ p.style.strokeDashoffset=p.dataset.off; }));
@@ -668,12 +714,14 @@ function renderToday(){
       <div class="tick" style="${done?`background:var(--mood)`:''}">${done?'✓':''}</div>
       <div class="lbl">Mood</div><div class="hint num">${hint}</div><div class="go">›</div></div>`; })();
 
-  $('#goalsBody').innerHTML=GOAL_DOMS.map(dom=>`<div class="grow">
+  $('#goalsBody').innerHTML=GOAL_DOMS.map(dom=>{ const paused=!db.goals[dom];
+    return `<div class="grow">
       <span class="dot" style="background:var(${COLORS[dom]})"></span>
       <span class="gl">${META[dom].name}</span>
-      <input type="number" inputmode="decimal" step="0.5" min="0" data-goal="${dom}" value="${db.goals[dom]}">
+      <input type="number" inputmode="decimal" step="0.5" min="0" data-goal="${dom}" value="${db.goals[dom]}"${paused?' disabled':''}>
       <span class="gu">${GOAL_UNIT[dom]}</span>
-    </div>`).join('')
+      <button type="button" class="gpause" data-pause="${dom}">${paused?'Resume':'Pause'}</button>
+    </div>`;}).join('')
     + `<div class="grow"><span class="dot" style="background:var(--run)"></span><span class="gl">Running, Lifting &amp; Core</span><span class="gu" style="width:auto;flex:1;text-align:right">set on the Plan tab</span></div>`
     + `<div class="grow"><span class="dot" style="background:var(--diet)"></span><span class="gl">Diet</span><span class="gu" style="width:auto;flex:1;text-align:right">auto: fruit + veg every day = 100</span></div>`;
 }
@@ -929,6 +977,8 @@ function flatRows(){
   db.core.forEach(e=>{ if(e.rest){rows.push({ts:e.ts,dom:'core',item:'Rest day',amount:'',unit:'',detail:'rest',notes:''});return;}
     rows.push({ts:e.ts,dom:'core',item:'Core',amount:'',unit:'',detail:e.note||'',notes:adh(e)});});
   db.mood.forEach(e=>rows.push({ts:e.ts,dom:'mood',item:MOODS[e.rating]||'',amount:e.rating??'',unit:'/5',detail:'',notes:e.text||''}));
+  new Set(rows.map(r=>dkey(r.ts))).forEach(dk=>{ const ds=dayScore(dk); if(ds)
+    rows.push({ts:new Date(dk+'T23:59:00').getTime(),dom:'score',item:'Daily score',amount:ds.score,unit:'/100',detail:scoreDetail(ds),notes:''}); });
   return rows;
 }
 let sheetFilter='all',sheetSearch='',sortKey='ts',sortDir=-1;
@@ -980,7 +1030,9 @@ $('#syncToggle').addEventListener('click',()=>$('#sync').classList.toggle('open'
 $('#syncSave').addEventListener('click',()=>{syncUrl=$('#syncUrl').value.trim();try{localStorage.setItem(SYNC_KEY,syncUrl);}catch(e){}refreshSyncUI();toast(syncUrl?'Sync on':'Sync off');});
 function postRow(r){const payload={date:sheetDate(r.ts),type:LABEL[r.dom],item:r.item||'',amount:r.amount??'',unit:r.unit||'',detail:r.detail||'',notes:r.notes||'',ts:r.ts};
   return fetch(syncUrl,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}).catch(()=>{});}
-function pushToSheet(dom,e){if(!syncUrl)return;const r=flatRows().find(x=>x.ts===e.ts&&x.dom===dom);if(r)postRow(r);}
+function pushToSheet(dom,e){if(!syncUrl)return;const r=flatRows().find(x=>x.ts===e.ts&&x.dom===dom);if(r)postRow(r);
+  const dk=dkey(e.ts), ds=dayScore(dk);
+  if(ds) postRow({ts:new Date(dk+'T23:59:00').getTime(),dom:'score',item:'Daily score',amount:ds.score,unit:'/100',detail:scoreDetail(ds),notes:''});}
 $('#resendBtn').addEventListener('click',async()=>{
   if(!syncUrl){toast('Add a sync URL first');$('#sync').classList.add('open');return;}
   const rows=flatRows().sort((a,b)=>a.ts-b.ts); if(!rows.length){toast('Nothing to resend');return;}
@@ -990,9 +1042,15 @@ $('#resendBtn').addEventListener('click',async()=>{
 
 /* ===== goals editing ===== */
 $('#goalsToggle').addEventListener('click',()=>{ const g=$('#editgoals'); g.classList.toggle('open');
-  if(g.classList.contains('open')) setTimeout(()=>g.scrollIntoView({behavior:'smooth',block:'end'}),50); });
+  if(g.classList.contains('open')) setTimeout(()=>{ if(g.scrollIntoView) g.scrollIntoView({behavior:'smooth',block:'end'}); },50); });
 $('#goalsBody').addEventListener('change',ev=>{const g=ev.target.dataset.goal;if(!g)return;
-  const v=parseFloat(ev.target.value); if(v>0){db.goals[g]=v;save();renderToday();toast(META[g].name+' goal updated');}});
+  const v=parseFloat(ev.target.value); if(!isNaN(v)&&v>=0){db.goals[g]=v;save();renderToday();
+    toast(v===0?META[g].name+' paused':META[g].name+' goal updated');}});
+$('#goalsBody').addEventListener('click',ev=>{ const b=ev.target.closest('[data-pause]'); if(!b) return;
+  const d=b.dataset.pause;
+  if(db.goals[d]){ db.goalsPrev[d]=db.goals[d]; db.goals[d]=0; toast(META[d].name+' paused'); }
+  else { db.goals[d]=db.goalsPrev[d]||DEFAULT_GOALS[d]; toast(META[d].name+' resumed'); }
+  save(); renderToday(); });
 
 /* ===== theme ===== */
 const THEME_KEY='fieldlog.theme'; let theme='light'; try{theme=localStorage.getItem(THEME_KEY)||'light';}catch(e){}
