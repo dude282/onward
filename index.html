@@ -177,6 +177,14 @@
   .exlines .el span{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
   .hms{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   .hms input{text-align:center}
+  .hms.two{grid-template-columns:1fr 1fr}
+  input.auto{color:var(--dim)}
+  .runhint{display:block;font-style:normal;font-family:var(--mono);font-size:10px;color:var(--faint);margin-top:7px;letter-spacing:.02em}
+  .qrun{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px}
+  .qrun .full{grid-column:1/-1}
+  .qrun .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .qrun input{padding:10px;font-size:16px}
+  .qrun .pair input{text-align:center}
   .hms em{display:block;text-align:center;font-style:normal;font-family:var(--mono);font-size:9px;
     letter-spacing:.1em;text-transform:uppercase;color:var(--faint);margin-top:5px}
 
@@ -604,6 +612,13 @@
           <div><input name="tsec" type="number" min="0" max="59" inputmode="numeric" placeholder="0"><em>sec</em></div>
         </div>
       </label>
+      <label class="full"><span>Pace per mile</span>
+        <div class="hms two">
+          <div><input name="pmin" type="number" min="0" inputmode="numeric" placeholder="0"><em>min</em></div>
+          <div><input name="psec" type="number" min="0" max="59" inputmode="numeric" placeholder="0"><em>sec</em></div>
+        </div>
+        <em class="runhint">Enter time or pace. The other fills in from distance.</em>
+      </label>
       <label class="full"><span>Notes — route, workout, feel</span><input name="note" type="text" placeholder="easy 5, tempo, intervals…"></label>
       <label class="full"><span>Plan</span><select name="plan" id="planSel-run"></select></label>
       <button type="button" class="repeat" data-d="run">↻ Repeat last run</button>
@@ -892,6 +907,21 @@ function fmtDur(min){ const tot=Math.round(min*60),h=Math.floor(tot/3600),m=Math
 function paceStr(min,dist){ if(!dist)return''; const p=min/dist; let m=Math.floor(p),s=Math.round((p-m)*60);
   if(s===60){m++;s=0;} return m+':'+String(s).padStart(2,'0')+' /mi'; }
 
+// Run time + pace. Time is stored in minutes (as always). A typed pace (sec/mi) is stored
+// only when it disagrees with time ÷ distance, so both numbers you entered are kept.
+function runPaceSec(e){ if(+e.pace>0) return +e.pace; return e.time&&e.dist ? e.time*60/e.dist : 0; }
+function runMeta(e){ const p=runPaceSec(e); return [e.time?fmtDur(e.time):'', p?fmtSecPace(p)+' /mi':''].filter(Boolean).join(' · '); }
+function splitSec(tot){ tot=Math.round(tot); return {h:Math.floor(tot/3600),m:Math.floor((tot%3600)/60),s:tot%60}; }
+const pad2=n=>String(n).padStart(2,'0');
+function makeRun(dist,timeMin,paceSec){
+  const r={dist}; dist=+dist||0; timeMin=+timeMin||0; paceSec=+paceSec||0;
+  r.time = timeMin>0 ? timeMin : (paceSec>0&&dist>0 ? paceSec*dist/60 : null);
+  if(paceSec>0 && (!(dist>0) || (timeMin>0 && Math.abs(timeMin*60/dist-paceSec)>=1))) r.pace=paceSec;
+  return r; }
+// "45" → minutes for time / minutes-per-mile for pace; "45:30" or "1:05:30" → clock time
+function clockToSec(s,plainUnit){ s=String(s==null?'':s).trim(); if(!s) return 0;
+  if(s.includes(':')) return parseHMS(s); const n=parseFloat(s); return n>0?n*plainUnit:0; }
+
 function currentStreak(){
   const days=new Set(); DOMAINS.forEach(d=>db[d].forEach(e=>days.add(dkey(e.ts))));
   let s=0; const d=new Date(); if(!days.has(dkey(d))) d.setDate(d.getDate()-1);
@@ -996,7 +1026,7 @@ function progress(data){
   keys.forEach(k=>{ const day=by[k], p=pillars(day); let x=10*Object.values(p).filter(Boolean).length;
     if(fullReport(p)){ x+=20; P.fullDays++; }
     (day.run||[]).forEach(e=>{ if(e.rest) return; const d=+e.dist||0; x+=Math.round(d*2); P.maxRun=Math.max(P.maxRun,d);
-      if(gp&&e.time&&d>=3&&(e.time*60/d)<=gp) P.goalPaceRun=true;
+      if(gp&&d>=3){ const ps=runPaceSec(e); if(ps&&ps<=gp) P.goalPaceRun=true; }
       if(mission&&k===mission.date) P.raceDayRun=true; });
     (day.lift||[]).forEach(e=>{ if(!e.rest) x+=15; });
     (day.core||[]).forEach(e=>{ if(!e.rest) x+=10; });
@@ -1068,7 +1098,7 @@ function insightsFor(data){
     (a,b)=>`After 7.5h+ of sleep your day rates ${moodWord(a)}; after shorter nights, ${moodWord(b)}.`+(a-b>=0.4?' Sleep is visibly moving your days.':''));
   // sleep -> run pace
   const hiP=[],loP=[]; keys.forEach(k=>{ const s=sleepOf(by[k]); if(s==null) return;
-    (by[k].run||[]).forEach(e=>{ if(e.rest||!e.time||(+e.dist||0)<3) return; (s>=7.5?hiP:loP).push(e.time*60/e.dist); }); });
+    (by[k].run||[]).forEach(e=>{ if(e.rest||(+e.dist||0)<3) return; const ps=runPaceSec(e); if(ps) (s>=7.5?hiP:loP).push(ps); }); });
   pair('🏃','Sleep → pace',hiP,loP,3,'Unlocks with 3+ timed runs after 7.5h+ sleep and 3+ after shorter nights',
     (a,b)=>`Timed runs after 7.5h+ sleep average ${fmtSecPace(a)}/mi vs ${fmtSecPace(b)}/mi after shorter nights. (All run types mixed, so read it as a tendency.)`);
   // training -> mood
@@ -1290,7 +1320,7 @@ document.addEventListener('click',ev=>{ const c=ev.target.closest('[data-close]'
 /* ===== Daily check-in ===== */
 let CI=null;
 const FACES=[[1,'😣','Bad'],[2,'😕','Rough'],[3,'😐','Okay'],[4,'🙂','Good'],[5,'😄','Great']];
-function newCI(dk){ return {dk,sleepH:null,sleepQ:null,train:[],runMi:'',runMin:'',runSec:'',liftType:null,adh:null,
+function newCI(dk){ return {dk,sleepH:null,sleepQ:null,train:[],runMi:'',runMin:'',runSec:'',paceMin:'',paceSec:'',manTime:false,manPace:false,liftType:null,adh:null,
   vf:null,tag:null,studyH:null,studySubj:'',mood:null,note:'',baseXP:progress().xp}; }
 function openCheckin(dk){ CI=newCI(dk||todayKey()); renderCheckin(); openOv('ciOv'); }
 const chip=(field,val,label,on)=>`<button type="button" class="qc${on?' on':''}" data-ci="${field}" data-v="${esc(String(val))}">${label}</button>`;
@@ -1312,9 +1342,13 @@ function renderCheckin(){
   const T=CI.train, sel=k=>T.includes(k);
   let ti=(done.length?`<div class="qdone" style="margin-bottom:10px">Already: <b>${esc(done.join(' · '))}</b>. Add another below if you did more.</div>`:'')
     +`<div class="chips">${chip('train','run','🏃 Run',sel('run'))}${chip('train','lift','🏋️ Lift',sel('lift'))}${chip('train','core','🧱 Core',sel('core'))}${chip('train','rest','Rest day',sel('rest'))}</div>`;
-  if(sel('run')) ti+=`<div class="qin"><label><span>Miles</span><input data-ciin="runMi" type="number" step="0.01" inputmode="decimal" value="${esc(CI.runMi)}" placeholder="8"></label>
-    <label><span>Min</span><input data-ciin="runMin" type="number" inputmode="numeric" value="${esc(CI.runMin)}" placeholder="opt"></label>
-    <label><span>Sec</span><input data-ciin="runSec" type="number" inputmode="numeric" value="${esc(CI.runSec)}" placeholder="opt"></label></div>`;
+  if(sel('run')){ const ta=CI.manTime?'':' auto', pa=CI.manPace?'':' auto';
+    ti+=`<div class="qrun"><label class="full"><span>Miles</span><input data-ciin="runMi" type="number" step="0.01" inputmode="decimal" value="${esc(CI.runMi)}" placeholder="8"></label>
+    <label><span>Time</span><div class="pair"><input class="${ta}" data-ciin="runMin" type="number" inputmode="numeric" value="${esc(CI.runMin)}" placeholder="min">
+      <input class="${ta}" data-ciin="runSec" type="number" inputmode="numeric" value="${esc(CI.runSec)}" placeholder="sec"></div></label>
+    <label><span>Pace /mi</span><div class="pair"><input class="${pa}" data-ciin="paceMin" type="number" inputmode="numeric" value="${esc(CI.paceMin)}" placeholder="min">
+      <input class="${pa}" data-ciin="paceSec" type="number" inputmode="numeric" value="${esc(CI.paceSec)}" placeholder="sec"></div></label></div>
+    <em class="runhint">Enter time or pace. The other fills in from miles.</em>`; }
   if(sel('lift')) ti+=`<div class="qsub">Lift day</div><div class="chips">${['Push','Pull','Legs','Calisthenic','Other'].map(v=>chip('liftType',v,v,CI.liftType===v)).join('')}</div>`;
   if(sel('run')||sel('lift')||sel('core')) ti+=`<div class="qsub">Plan</div><div class="chips">${chip('adh','on','On plan',CI.adh==='on')}${chip('adh','off','Off plan',CI.adh==='off')}</div>`;
   h+=qsec('🏃','Training','run · lift · core · rest',p.train&&!T.length,ti);
@@ -1338,7 +1372,8 @@ function renderCheckin(){
 function ciEntries(){ const out=[], T=CI.train, adh=CI.adh?{adh:CI.adh}:{};
   if(CI.sleepH) out.push(['sleep',{hrs:+CI.sleepH,q:'★'.repeat(+CI.sleepQ||3),note:''}]);
   if(T.includes('rest')) out.push(['run',{rest:true}]);
-  if(T.includes('run')){ const mi=parseFloat(CI.runMi); if(mi>0){ const t=(+CI.runMin||0)+(+CI.runSec||0)/60; out.push(['run',{dist:mi,time:t>0?t:null,note:'',...adh}]); } }
+  if(T.includes('run')){ const mi=parseFloat(CI.runMi); if(mi>0){ const t=(+CI.runMin||0)+(+CI.runSec||0)/60, p=(+CI.paceMin||0)*60+(+CI.paceSec||0);
+    out.push(['run',{...makeRun(mi,t,p),note:'',...adh}]); } }
   if(T.includes('lift')) out.push(['lift',{type:CI.liftType||'Other',exercises:[],note:'',...adh}]);
   if(T.includes('core')) out.push(['core',{note:'',...adh}]);
   if(CI.vf||CI.tag) out.push(['diet',{what:'Day overall',cal:null,tag:CI.tag||'',vf:CI.vf||''}]);
@@ -1367,7 +1402,18 @@ $('#ciBody').addEventListener('click',ev=>{
   renderCheckin();
   if(f==='train'&&v==='run'&&CI.train.includes('run')){ const i=$('#ciBody').querySelector('[data-ciin="runMi"]'); if(i) i.focus(); }
 });
-$('#ciBody').addEventListener('input',ev=>{ const f=ev.target.dataset&&ev.target.dataset.ciin; if(!f) return; CI[f]=ev.target.value; updateCIPreview(); });
+function syncCIRun(f){
+  const box=$('#ciBody'), inp=n=>box.querySelector(`[data-ciin="${n}"]`);
+  const set=(names,vals)=>names.forEach((n,i)=>{ const v=vals?String(vals[i]):''; CI[n]=v; const el=inp(n); if(el){ el.value=v; el.classList.toggle('auto',!!vals); } });
+  const tSec=()=>(+CI.runMin||0)*60+(+CI.runSec||0), pSec=()=>(+CI.paceMin||0)*60+(+CI.paceSec||0), mi=parseFloat(CI.runMi)||0;
+  if(f==='runMin'||f==='runSec'){ CI.manTime=tSec()>0; ['runMin','runSec'].forEach(n=>{const el=inp(n); if(el) el.classList.remove('auto');}); }
+  if(f==='paceMin'||f==='paceSec'){ CI.manPace=pSec()>0; ['paceMin','paceSec'].forEach(n=>{const el=inp(n); if(el) el.classList.remove('auto');}); }
+  if(!CI.manPace){ if(CI.manTime&&mi>0){ const p=Math.round(tSec()/mi); set(['paceMin','paceSec'],[Math.floor(p/60),pad2(p%60)]); } else set(['paceMin','paceSec'],null); }
+  if(!CI.manTime){ if(CI.manPace&&mi>0){ const s=Math.round(pSec()*mi); set(['runMin','runSec'],[Math.floor(s/60),pad2(s%60)]); } else set(['runMin','runSec'],null); }
+}
+$('#ciBody').addEventListener('input',ev=>{ const f=ev.target.dataset&&ev.target.dataset.ciin; if(!f) return; CI[f]=ev.target.value;
+  if(['runMi','runMin','runSec','paceMin','paceSec'].includes(f)) syncCIRun(f);
+  updateCIPreview(); });
 $('#ciSave').addEventListener('click',()=>{
   const ents=ciEntries(); if(!ents.length) return;
   const before=progress(), dk=CI.dk;
@@ -1436,14 +1482,12 @@ function openSettings(){ const m=db.mission, t=db.tuneup||{};
       <label><span>Goal time</span><input id="sTGoal" value="${esc(t.goal||'')}" placeholder="1:12:00"></label>
     </div>
     <div class="setsec">9 pm reminder (one-time setup)</div>
-    <div class="urlbox" id="remURL">${esc(reminderURL)}</div>
-    <button type="button" class="linkbtn" id="copyURL" style="margin-top:8px">Copy check-in link</button>
     <ol class="steps">
       <li>Open <b>Shortcuts</b> → <b>Automation</b> tab → <b>+</b> → <b>Time of Day</b>.</li>
       <li>Set <b>9:00 PM</b>, <b>Daily</b>, and choose <b>Run Immediately</b>.</li>
-      <li>Add the action <b>Open URLs</b> and paste the link above.</li>
+      <li>Add an action: search <b>notification</b> (or open the <b>Scripting</b> category) and pick <b>Show Notification</b>. Type something like “Check in on Onward.”</li>
     </ol>
-    <p style="font-size:12px;color:var(--faint);line-height:1.5;margin-top:8px">At 9 pm Onward opens straight into the check-in. Tap, tap, done.</p>`;
+    <p style="font-size:12px;color:var(--faint);line-height:1.5;margin-top:8px">When it buzzes, tap the Onward icon on your home screen. The check-in button is the first thing you see. (Don't use an Open URL action: it opens Safari, which keeps separate data from this app.) Simplest fallback: a Reminder in the Reminders app that repeats daily at 9 pm.</p>`;
   openOv('setOv'); }
 document.addEventListener('click',ev=>{
   if(ev.target.id==='copyURL'){ const u=$('#remURL').textContent;
@@ -1498,9 +1542,30 @@ document.addEventListener('click',ev=>{
   const d=ev.target.closest('.exdel'); if(d){ const rows=$('#exList').querySelectorAll('.exrow');
     if(rows.length>1) d.closest('.exrow').remove(); else renderExRows([]); }
 });
+/* Run form: time ↔ pace. A field you typed is "manual"; the other is calculated (shown dimmer).
+   Type both yourself and neither gets overwritten. */
+const runManual={time:false,pace:false};
+const rfv=n=>$('#form-run').querySelector(`[name="${n}"]`);
+const rfTimeSec=()=>(+rfv('thr').value||0)*3600+(+rfv('tmin').value||0)*60+(+rfv('tsec').value||0);
+const rfPaceSec=()=>(+rfv('pmin').value||0)*60+(+rfv('psec').value||0);
+function rfAuto(names,vals){ names.forEach((n,i)=>{ const el=rfv(n); el.value=vals?vals[i]:''; el.classList.toggle('auto',!!vals); }); }
+function syncRunForm(changed){
+  const dist=+rfv('dist').value||0;
+  if(changed==='time'){ runManual.time=rfTimeSec()>0; ['thr','tmin','tsec'].forEach(n=>rfv(n).classList.remove('auto')); }
+  if(changed==='pace'){ runManual.pace=rfPaceSec()>0; ['pmin','psec'].forEach(n=>rfv(n).classList.remove('auto')); }
+  if(!runManual.pace){ if(runManual.time&&dist>0){ const p=Math.round(rfTimeSec()/dist); rfAuto(['pmin','psec'],[Math.floor(p/60),pad2(p%60)]); } else rfAuto(['pmin','psec'],null); }
+  if(!runManual.time){ if(runManual.pace&&dist>0){ const x=splitSec(rfPaceSec()*dist); rfAuto(['thr','tmin','tsec'],[x.h||'',x.m,pad2(x.s)]); } else rfAuto(['thr','tmin','tsec'],null); }
+}
+function resetRunForm(){ runManual.time=runManual.pace=false; $('#form-run').querySelectorAll('input.auto').forEach(i=>i.classList.remove('auto')); }
+$('#form-run').addEventListener('input',ev=>{ const n=ev.target.name;
+  if(n==='thr'||n==='tmin'||n==='tsec') syncRunForm('time');
+  else if(n==='pmin'||n==='psec') syncRunForm('pace');
+  else if(n==='dist') syncRunForm('dist'); });
+
 function buildFrom(dom,f){
   if(dom==='run'){ const min=(+f.get('thr')||0)*60+(+f.get('tmin')||0)+(+f.get('tsec')||0)/60;
-    return {dist:+f.get('dist'),time:min>0?min:null,note:(f.get('note')||'').trim()}; }
+    const pace=(+f.get('pmin')||0)*60+(+f.get('psec')||0);
+    return {...makeRun(+f.get('dist'),min,pace),note:(f.get('note')||'').trim()}; }
   if(dom==='lift'){ const exs=[...document.querySelectorAll('#exList .exrow')].map(r=>({
       ex:r.querySelector('.exname').value.trim(), wt:+r.querySelector('.exwt').value||null, sr:r.querySelector('.exsr').value.trim()
     })).filter(x=>x.ex);
@@ -1530,7 +1595,7 @@ LOG_TYPES.forEach(dom=>{
       if(pv==='off'){ e.adh='off'; }
       else if(pv==='on'){ e.adh='on'; }
       else if(pv){ const p=db.plans[dom].find(x=>x.id===pv); if(p){ e.adh='on'; e.planId=p.id; e.planName=p.name||'Plan'; } } }
-    commit(dom,e); ev.target.reset(); if(dom==='lift') renderExRows([]); refreshPlanSelects();
+    commit(dom,e); ev.target.reset(); if(dom==='lift') renderExRows([]); if(dom==='run') resetRunForm(); refreshPlanSelects();
     const v=$('#logDate').value, td=dkey(Date.now());
     toast(META[dom].name+(v&&v!==td?(' logged for '+(+v.split('-')[1])+'/'+(+v.split('-')[2])):' logged')); });
 });
@@ -1568,7 +1633,7 @@ function entryHTML(dom,e){
         ${lines}${e.note?`<div class="note">${esc(e.note)}</div>`:''}${chip}</div>
       <button class="del" data-dom="lift" data-id="${e.id}" aria-label="Delete">×</button></div>`;
   }
-  if(dom==='run'){ title=fmtNum(e.dist)+' mi'; if(e.time&&e.dist){ meta=fmtDur(e.time)+' · '+paceStr(e.time,e.dist); } }
+  if(dom==='run'){ title=fmtNum(e.dist)+' mi'; const rm=runMeta(e); if(rm) meta=rm; }
   if(dom==='lift'){ title=e.ex; meta=[e.wt?e.wt+' lb':'',e.sr||''].filter(Boolean).join(' · '); }
   if(dom==='sleep'){ title=fmtNum(e.hrs)+' hrs'; meta=e.q||''; }
   if(dom==='diet'){ title=e.what; meta=[e.cal?e.cal+' cal':'',e.tag||'',e.vf?('veg+fruit '+e.vf):''].filter(Boolean).join(' · '); }
@@ -1592,8 +1657,11 @@ function fillForm(dom,src){
   const f=$('#form-'+dom);
   const setv=(n,v)=>{const el=f.querySelector('[name="'+n+'"]'); if(el!=null&&v!=null) el.value=v;};
   if(dom==='run'){ setv('dist',src.dist);
-    if(src.time!=null){ const tot=Math.round(src.time*60),h=Math.floor(tot/3600),m=Math.floor((tot%3600)/60),s=tot%60;
-      setv('thr',h||''); setv('tmin',m||''); setv('tsec',s||''); } else { setv('thr',''); setv('tmin',''); setv('tsec',''); }
+    if(src.time!=null){ const x=splitSec(src.time*60);
+      setv('thr',x.h||''); setv('tmin',x.m||''); setv('tsec',x.s?pad2(x.s):''); } else { setv('thr',''); setv('tmin',''); setv('tsec',''); }
+    if(+src.pace>0){ const ps=Math.round(+src.pace); setv('pmin',Math.floor(ps/60)); setv('psec',pad2(ps%60)); }
+    runManual.time=src.time>0; runManual.pace=+src.pace>0;
+    f.querySelectorAll('input.auto').forEach(i=>i.classList.remove('auto')); syncRunForm('dist');
     setv('note',src.note); }
   if(dom==='lift'){ const tsel=f.querySelector('[name="type"]'); if(src.type&&tsel) tsel.value=src.type;
     const exs=Array.isArray(src.exercises)?src.exercises:(src.ex?[{ex:src.ex,wt:src.wt,sr:src.sr}]:[]);
@@ -1724,7 +1792,7 @@ function flatRows(){
   const rows=[];
   const adh=e=> e.planName?('plan: '+e.planName) : e.adh==='on'?'on plan' : e.adh==='off'?'off plan' : '';
   db.run.forEach(e=>{ if(e.rest){rows.push({ts:e.ts,dom:'run',item:'Rest day',amount:'',unit:'',detail:'rest',notes:''});return;}
-    let detail='';if(e.time&&e.dist){detail=fmtDur(e.time)+' · '+paceStr(e.time,e.dist);}
+    const detail=runMeta(e);
     rows.push({ts:e.ts,dom:'run',item:'Run',amount:e.dist,unit:'mi',detail,notes:[e.note||'',adh(e)].filter(Boolean).join(' · ')});});
   db.lift.forEach(e=>{ if(e.rest){rows.push({ts:e.ts,dom:'lift',item:'Rest day',amount:'',unit:'',detail:'rest',notes:''});return;}
     if(Array.isArray(e.exercises)){ const detail=e.exercises.map(x=>x.ex+(x.wt?` ${x.wt}lb`:'')+(x.sr?` ${x.sr}`:'')).join(' · ');
@@ -1843,7 +1911,7 @@ function ingestURL(){
     setTimeout(()=>openCheckin(which==='yesterday'?keyAddDays(todayKey(),-1):todayKey()),60);
     if(![...p.keys()].length) return; }
   let logged=null; const add=(dom,e)=>{commit(dom,e);logged=dom;};
-  if(p.has('run')){const[d,t,...n]=p.get('run').split(',');if(+d)add('run',{dist:+d,time:+t||null,note:n.join(',').trim()});}
+  if(p.has('run')){const[d,t,...n]=p.get('run').split(',');if(+d>0)add('run',{...makeRun(+d,clockToSec(t,60)/60,clockToSec(p.get('pace'),60)),note:n.join(',').trim()});}
   if(p.has('study')){const[h,...s]=p.get('study').split(',');if(+h)add('study',{subj:(s.join(',').trim()||'study'),hrs:+h,note:''});}
   if(p.has('sleep')){const[h,...n]=p.get('sleep').split(',');if(+h)add('sleep',{hrs:+h,q:'★★★',note:n.join(',').trim()});}
   if(p.has('lift')){const[ex,wt,sr]=p.get('lift').split(',');if(ex)add('lift',{ex:ex.trim(),wt:+wt||null,sr:(sr||'').trim(),note:''});}
